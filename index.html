@@ -3,47 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101010">
-<title>Face Riot — Portrait Studio</title>
+<meta name="theme-color" content="#242120">
+<title>Face Riot — 3D Editor</title>
 <link rel="icon" href="mark.svg">
-<link rel="preload" as="image" href="assets/0.png?v=2">
-<link rel="stylesheet" href="style.css">
-<script src="lib/delaunator.min.js" defer></script>
-<script src="app.js?v=2" type="module"></script>
+<link rel="stylesheet" href="studio.css">
+<script type="module" src="studio.js"></script>
 </head>
 <body>
 <header>
-  <h1><img src="mark.svg" alt="">FACE RIOT</h1>
-  <div class="history">
-    <button id="undo" data-icon="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled></button>
-    <button id="redo" data-icon="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled></button>
+  <h1><img src="mark.svg" alt="">Face Riot <span>Editor</span></h1>
+  <div class="project">Neutral 01</div>
+  <div class="spacer"></div>
+  <a href="photo.html" data-icon="photo" title="Open the photo editor">Photo editor</a>
+  <button id="undo" data-icon="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
+  <button id="redo" data-icon="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled></button>
+  <button id="reset" data-icon="reset" title="Reset all edits"><span>Reset all</span></button>
+  <div class="exports">
+    <button id="export" data-icon="download" disabled aria-expanded="false">Export</button>
+    <div id="formats" hidden>
+      <button id="png" data-icon="photo">PNG image</button>
+      <button id="obj" data-icon="cube" title="Untextured mesh with UVs">OBJ geometry</button>
+    </div>
   </div>
-  <button id="shuffle" data-icon="shuffle" aria-label="Randomize"><span>Randomize</span></button>
-  <button id="export" data-icon="download" disabled>Export PNG</button>
 </header>
 <main>
-  <section id="stage" aria-label="Portrait preview">
-    <canvas id="portrait" width="800" height="800" tabindex="0" aria-label="Drag or use arrow keys to turn the head"></canvas>
-    <button id="live" title="Pause or resume movement"><i></i><span>Live</span></button>
-    <button id="expand" data-icon="expand" aria-label="Expand portrait" title="Expand portrait"></button>
-    <div id="hint" data-icon="drag">Drag to rotate</div>
-    <div class="zoom">
+  <aside>
+    <nav aria-label="Editor sections"></nav>
+    <section id="inspector">
+      <div class="bar"><h2>Face</h2><button id="clear" data-icon="reset">Reset face</button></div>
+      <div id="tabs"></div>
+      <div id="panel"></div>
+      <div class="foot"><button id="focus" data-icon="center">Frame head</button></div>
+    </section>
+  </aside>
+  <section id="stage">
+    <div class="bar">
+      <div class="view"><span data-icon="cube"></span><select id="view" aria-label="View"><option>Custom</option><option>Front</option><option>Left</option><option>Right</option><option>Back</option></select></div>
+      <div class="spacer"></div>
+      <label><input type="checkbox" id="markers" checked>Markers</label>
+      <label><input type="checkbox" id="show" checked>Hair</label>
+      <button id="live" data-icon="pulse" title="Toggle idle movement and blinking">Live</button>
+      <button id="expand" data-icon="expand" title="Full screen" aria-label="Full screen"></button>
+    </div>
+    <div id="viewport">
+      <canvas tabindex="0" aria-label="3D head. Drag to rotate, scroll to zoom, or use the arrow keys."></canvas>
+      <div id="dots"></div>
+      <button id="axis" aria-label="Return to front view" title="Return to front view"><svg viewBox="-46 -46 92 92"></svg></button>
+      <div id="hint" data-icon="drag">Drag to orbit · Scroll to zoom</div>
+      <div id="status" role="status">Loading 3D head…</div>
+    </div>
+    <div class="bar bottom">
       <button id="minus" data-icon="minus" aria-label="Zoom out"></button>
       <output id="level">100%</output>
       <button id="plus" data-icon="plus" aria-label="Zoom in"></button>
-      <button id="center" data-icon="center" aria-label="Center view" title="Center view"></button>
-    </div>
-    <div id="message" role="status">Loading portrait…</div>
-  </section>
-  <section id="studio" aria-label="Face controls">
-    <nav aria-label="Feature"></nav>
-    <section id="panel">
-      <div class="heading"><h2>Identity</h2><button id="reset" data-icon="reset">Reset</button></div>
-      <div id="controls"></div>
-    </section>
-    <div class="upload"><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
-      <button id="upload" data-icon="upload">Use my photo</button>
-      <span data-icon="lock">Stays on your device</span>
+      <button id="center" data-icon="center" aria-label="Frame head" title="Frame head"></button>
+      <div class="spacer"></div>
+      <button data-mode="Studio" data-icon="sun" class="selected">Studio</button>
+      <button data-mode="Clay" data-icon="cube">Clay</button>
+      <button data-mode="Wire" data-icon="wire">Wire</button>
     </div>
   </section>
 </main>
