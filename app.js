@@ -1,4 +1,4 @@
-import {Portrait,source} from './portrait.js'
+import {Portrait,source} from './portrait.js?v=2'
 import {icon} from './icons.js'
 const $=selector=>document.querySelector(selector)
 const canvas=$('#portrait'),stage=$('#stage'),panel=$('#controls')
@@ -12,13 +12,13 @@ const features={
   Mouth:{width:'Width',fullness:'Fullness',smile:'Expression'}
 }
 const palettes={
-  Identity:['background','Background',['#1e40ec','#c1ff32','#ff478f','#ff6933','#a47bff','#e3e1da','#282828']],
+  Identity:['background','Background',['#dddcd8','#1e40ec','#c1ff32','#ff478f','#ff6933','#a47bff','#282828']],
   Hair:['dye','Hair color',[null,'#3a2416','#ecbe75','#f12325','#fd28b0','#653aff','#54f6c1']],
   Brows:['brow','Brow color',[null,'#101011','#51291f','#ab672b','#e8bf9d','#e62c6b','#713699']],
   Eyes:['iris','Iris color',[null,'#674027','#cf973d','#73ad6a','#54baff','#bbbfc9','#a27af0']],
   Mouth:['lip','Lip color',[null,'#c98279','#b53153','#ee233e','#6f0925','#731288','#101011']]
 }
-const defaults={gender:0,age:0,group:0,photo:false,background:'#1e40ec',dye:null,brow:null,iris:null,lip:null}
+const defaults={gender:0,age:0,group:0,photo:false,background:'#dddcd8',dye:null,brow:null,iris:null,lip:null}
 for(const keys of Object.values(features))for(const k in keys)defaults[k]=0
 let state={...defaults},tab='Identity',skin=false,customPhoto,model,revision=0,paint=true,shape=true,dirty=true
 let live=!matchMedia('(prefers-reduced-motion: reduce)').matches,zoom=1
@@ -26,7 +26,7 @@ const undo=[],redo=[],cache=new Map()
 const image=async src=>{const img=new Image();img.src=src;await img.decode();return img}
 const message=txt=>$('#message').textContent=txt
 function sheet(i){
-  if(!cache.has(i))cache.set(i,Promise.all([image('assets/'+i+'.png'),fetch('assets/'+i+'.json').then(r=>r.json())]).catch(err=>{cache.delete(i);throw err}))
+  if(!cache.has(i))cache.set(i,Promise.all([image('assets/'+i+'.png?v=2'),fetch('assets/'+i+'.json?v=2').then(r=>r.json())]).catch(err=>{cache.delete(i);throw err}))
   return cache.get(i)
 }
 async function load(){
@@ -91,7 +91,7 @@ function section(label,body){
 function choices(key,label,options,tiles=false){
   return section(label,'<div class="row">'+options.map((name,i)=>{
     const selected=state[key]===i
-    const thumb=tiles?'<div style="background-image:url(assets/'+i+'.png);background-position:'+state.age*50+'% calc(50% + '+(state.gender?-.5:.5)+' * (100cqw - 4px))"></div>':''
+    const thumb=tiles?'<div style="background-image:url(assets/'+i+'.png?v=2);background-position:'+state.age*50+'% calc(50% + '+(state.gender?-.5:.5)+' * (100cqw - 4px))"></div>':''
     return '<button class="'+(tiles?'tile':'choice')+(selected?' active':'')+'" data-choice="'+key+'" value="'+i+'" aria-pressed="'+selected+'">'+thumb+name+'</button>'
   }).join('')+'</div>')
 }

@@ -81,12 +81,26 @@ export class Portrait {
       const r=Math.hypot(dx/.26,(dy-.06)/.37)
       const side=clamp((r-.48)*2.6)
       const depth=this.unit*(.145*Math.min(1,r*r)-.018)
-      return [x,y,mix(z,depth,side*side*(3-2*side))]
+      // Filter subpixel depth jumps along the lip and nostril seams.
+      let total=0,weight=0
+      if(side<1)for(const [px,py,pz] of points){
+        const w=falloff((x-px)/(.065*this.unit),(y-py)/(.065*this.unit))
+        total+=w*pz
+        weight+=w
+      }
+      return [x,y,mix(weight?total/weight:z,depth,side*side*(3-2*side))]
     })
     this.tris=Delaunator.from(this.mesh).triangles
     this.dest=new Float32Array(this.mesh.length*2)
+    this.depth=new Float32Array(this.mesh.length)
+    this.zBuffer=new Float32Array(size*size)
     this.texture=new Uint8ClampedArray(this.raw.length)
     this.uv=this.mesh.map(([x,y])=>[x*size-.5,y*size-.5])
+    this.areas=new Float32Array(this.tris.length/3)
+    for(let k=0;k<this.tris.length;k+=3){
+      const [x,y]=this.uv[this.tris[k]],[bx,by]=this.uv[this.tris[k+1]],[cx,cy]=this.uv[this.tris[k+2]]
+      this.areas[k/3]=((by-y)*(cx-x)-(bx-x)*(cy-y))*.22
+    }
   }
   paint(s){
     const {raw,texture,hair,lips,brows,eyes,points:p}=this
@@ -110,7 +124,10 @@ export class Portrait {
         if(brow)t=mix(t,v*.46+brow[c]*.58,brows[i]/255*clamp((165-v)/95))
         if(lipstick)t=mix(t,lipstick[c]*(.24+v/240)+v*.2,lips[i]/255*.8*clamp((r-g+8)/54))
         if(iris)t=mix(t,iris[c]*(.31+v/300)+v*.32,ring*.85)
-        if(bg)t=mix(t,bg[c],back)
+        if(bg){
+          if(c===2&&back>0)t=Math.min(t,Math.max(r,g)+12)
+          t=mix(t,bg[c],back)
+        }
         texture[i+c]=t
       }
     }
@@ -118,7 +135,7 @@ export class Portrait {
   pose(s){
     const {points:p,cx,cy,unit:u}=this
     const [nx,ny]=p[4],[mx,my]=p[13]
-    this.base=this.mesh.map(([x,y,z],i)=>{
+    this.base=this.mesh.map(([x,y,z])=>{
       const dx=(x-cx)/u,dy=(y-cy)/u
       const [ex,ey]=p[x<cx?468:473],side=x<cx?-1:1
       const a=(x-ex)/u,b=(y-ey)/u
@@ -138,8 +155,9 @@ export class Portrait {
         +brow*(-s.lift*.00024+(b+.052)*s.thick*.006-s.arch*.00022*falloff((a-side*.03)/.05,0))
         +nose*s.length*.00022+mouth*((y-my)/u*s.fullness*.004-s.smile*.00028*lipEdge*lipEdge)
         +scalp*(s.fringe*.00065*clamp((dy+.4)*8)-s.height*.00025)
-      const weight=i<468?1:clamp((.49-Math.abs(dx))*6)*clamp((.51-dy)*6)*clamp((y+.01)*10)
-      return [x+ox*u,y+oy*u,z,weight]
+      const weight=clamp((.49-Math.abs(dx))*6)*clamp((.51-dy)*6)*clamp(Math.min(x,y,1-x,1-y)*10)
+      const edge=clamp(Math.min(x,y,1-x,1-y)*18)
+      return [x+ox*u*edge,y+oy*u*edge,z,weight]
     })
     this.blink=new Float32Array(this.base.length)
     for(const [upper,lower] of lids)upper.forEach((id,j)=>{
@@ -156,15 +174,39 @@ export class Portrait {
       const depth=.117*u-z,dx=x-cx,dy=y-cy
       const tx=dx*cos+depth*sin
       const ty=dy*cp+(depth*cos-dx*sin)*sp
+      this.depth[i]=(depth*cos-dx*sin)*cp-dy*sp
       dest[2*i]=((mix(x,cx+tx,w)-.5)*zoom+.5)*size
       dest[2*i+1]=((mix(y,cy+ty,w)+lid[i]*blink-.5)*zoom+.5)*size
     }
+    this.constrain(zoom,blink)
     this.raster()
     this.ctx.putImageData(this.frame,0,0)
   }
+  // Preserve a minimum projected area when several edits compress the same region.
+  constrain(zoom,blink){
+    const {dest:d,tris,areas}=this
+    const scale=zoom*zoom*(1-.96*blink)
+    for(let pass=0;pass<32;pass++){
+      let settled=true
+      for(let k=0;k<tris.length;k+=3){
+        const a=2*tris[k],b=2*tris[k+1],c=2*tris[k+2]
+        const bx=d[b]-d[a],by=d[b+1]-d[a+1],cx=d[c]-d[a],cy=d[c+1]-d[a+1]
+        const gap=areas[k/3]*scale-(by*cx-bx*cy)
+        if(gap<=.001)continue
+        settled=false
+        const f=gap/(bx*bx+by*by+cx*cx+cy*cy+(bx-cx)**2+(by-cy)**2+.0001)
+        d[a]+=f*(cy-by);d[a+1]+=f*(bx-cx)
+        d[b]-=f*cy;d[b+1]+=f*cx
+        d[c]+=f*by;d[c+1]-=f*bx
+      }
+      if(settled)break
+    }
+  }
   // Affine texture interpolation over the projected triangular facets, including on devices without WebGL.
   raster(){
-    const {dest:d,tris,uv,texture:t}=this,out=this.frame.data
+    const {dest:d,tris,uv,texture:t,zBuffer,depth}=this,out=this.frame.data
+    out.set(t)
+    zBuffer.fill(-Infinity)
     for(let k=0;k<tris.length;k+=3){
       const a=tris[k],b=tris[k+1],c=tris[k+2]
       const x=d[2*a],y=d[2*a+1],bx=d[2*b],by=d[2*b+1],cx=d[2*c],cy=d[2*c+1]
@@ -178,6 +220,10 @@ export class Portrait {
         let m=(x0+.5-x)*ax+(j+.5-y)*ay,n=(x0+.5-x)*dx+(j+.5-y)*dy
         for(let i=x0;i<x1;i++,m+=ax,n+=dx){
           if(m<-.00001||n<-.00001||m+n>1.00001)continue
+          const index=j*size+i
+          const z=depth[a]*(1-m-n)+depth[b]*m+depth[c]*n
+          if(z<zBuffer[index])continue
+          zBuffer[index]=z
           const px=Math.max(0,Math.min(size-1.001,su+m*du+n*eu))
           const py=Math.max(0,Math.min(size-1.001,sv+m*dv+n*ev))
           const fx=px-(px|0),fy=py-(py|0)
